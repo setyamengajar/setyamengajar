@@ -1,0 +1,542 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Pengguna terotorisasi sistem (Koordinator atau Penguji PKL).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID setelah akun diklaim."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nama lengkap guru penguji atau koordinator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 150,
+          "description": "Email Google terverifikasi untuk login."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["COORDINATOR", "EXAMINER"],
+          "description": "Peran akses pengguna."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "description": "Kode singkat penguji (misal KOOR, P-01)."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Status keaktifan akun."
+        },
+        "invitedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID koordinator yang mendaftarkan akun."
+        },
+        "sourceInviteId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID dokumen pre-invite saat klaim login pertama."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "role",
+        "code",
+        "isActive",
+        "invitedByUid",
+        "sourceInviteId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Dudi": {
+      "title": "Dudi",
+      "description": "Instansi Dunia Usaha / Dunia Industri mitra PKL TKJ SMKN 1 Doko.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "locationRoom": {
+          "type": "string",
+          "enum": [
+            "Aula Kampus 2",
+            "Ruang 1 Kampus 1",
+            "Ruang 2 Kampus 1",
+            "Online",
+            "Belum Ditentukan"
+          ]
+        },
+        "sessionDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "sessionTime": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isTestData": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "address",
+        "locationRoom",
+        "sessionDate",
+        "sessionTime",
+        "notes",
+        "isTestData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data peserta PKL TKJ SMKN 1 Doko beserta jadwal & status verifikasi presentasi.",
+      "type": "object",
+      "properties": {
+        "nis": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "className": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "dudiId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dudiName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "dudiAddress": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "groupNumber": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "attendanceStatus": {
+          "type": "string",
+          "enum": ["HADIR", "TIDAK_HADIR", "IZIN", "BELUM_DIVERIFIKASI"]
+        },
+        "presentationMode": {
+          "type": "string",
+          "enum": ["OFFLINE", "ONLINE"]
+        },
+        "presentationLocation": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "presentationSchedule": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["BELUM_DIVERIFIKASI", "TERVERIFIKASI", "PERLU_REVISI"]
+        },
+        "coordinatorNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isTestData": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "nis",
+        "fullName",
+        "className",
+        "dudiId",
+        "dudiName",
+        "dudiAddress",
+        "groupNumber",
+        "attendanceStatus",
+        "presentationMode",
+        "presentationLocation",
+        "presentationSchedule",
+        "verificationStatus",
+        "coordinatorNotes",
+        "isTestData",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AssessmentComponent": {
+      "title": "AssessmentComponent",
+      "description": "Definisi enam komponen penilaian PKL dan bobot persentasenya.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "enum": [
+            "dudi",
+            "kedisiplinan",
+            "laporan",
+            "jurnal",
+            "video",
+            "presentasi"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "weight": {
+          "type": "number"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "key",
+        "name",
+        "weight",
+        "order",
+        "description",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Satu dokumen penilaian kolaboratif bersama per siswa dengan enam komponen dan penguncian koordinator.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "version": {
+          "type": "integer"
+        },
+        "components": {
+          "type": "object",
+          "description": "Peta 6 komponen (dudi, kedisiplinan, laporan, jurnal, video, presentasi)."
+        },
+        "completedCount": {
+          "type": "integer"
+        },
+        "isComplete": {
+          "type": "boolean"
+        },
+        "finalScore": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["BELUM_LENGKAP", "SEMENTARA", "FINAL"]
+        },
+        "isLocked": {
+          "type": "boolean"
+        },
+        "lockedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lockedByName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "lockedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastUnlockReason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastUnlockedByName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "lastUnlockedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "isTestData": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studentId",
+        "version",
+        "components",
+        "completedCount",
+        "isComplete",
+        "finalScore",
+        "status",
+        "isLocked",
+        "lockedByUid",
+        "lockedByName",
+        "lockedAt",
+        "lastUnlockReason",
+        "lastUnlockedByName",
+        "lastUnlockedAt",
+        "isTestData",
+        "updatedAt"
+      ]
+    },
+    "AssessmentLog": {
+      "title": "AssessmentLog",
+      "description": "Riwayat perubahan nilai dan penguncian yang tidak dapat diubah oleh penguji.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentNis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "componentKey": {
+          "type": "string",
+          "enum": [
+            "dudi",
+            "kedisiplinan",
+            "laporan",
+            "jurnal",
+            "video",
+            "presentasi",
+            "SYSTEM_LOCK"
+          ]
+        },
+        "componentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "previousScore": {
+          "type": "number"
+        },
+        "newScore": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["COORDINATOR", "EXAMINER"]
+        },
+        "actionType": {
+          "type": "string",
+          "enum": ["CREATE", "UPDATE", "LOCK", "UNLOCK"]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isTestData": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studentId",
+        "studentNis",
+        "studentName",
+        "className",
+        "componentKey",
+        "componentName",
+        "previousScore",
+        "newScore",
+        "note",
+        "actorUid",
+        "actorName",
+        "actorRole",
+        "actionType",
+        "reason",
+        "isTestData",
+        "createdAt"
+      ]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Konfigurasi sistem global dan direktori tim penguji non-PII.",
+      "type": "object",
+      "properties": {
+        "schoolName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "programName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "academicYear": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "presentationDate": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "targetStudentCount": {
+          "type": "integer"
+        },
+        "targetExaminerCount": {
+          "type": "integer"
+        },
+        "activeDatasetMode": {
+          "type": "string",
+          "enum": ["PRODUCTION", "TEST"]
+        },
+        "isAssessmentOpen": {
+          "type": "boolean"
+        },
+        "examiners": {
+          "type": "array",
+          "description": "Daftar ringkas tim penguji tanpa email/PII."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Akun koordinator dan 8 penguji yang terdaftar."
+    },
+    "/dudi/{dudiId}": {
+      "schema": { "$ref": "#/entities/Dudi" },
+      "description": "Daftar DUDI mitra dan pembagian lokasi presentasi."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Data 133 siswa PKL TKJ SMKN 1 Doko."
+    },
+    "/assessment_components/{componentId}": {
+      "schema": { "$ref": "#/entities/AssessmentComponent" },
+      "description": "Konfigurasi 6 komponen penilaian dan bobot."
+    },
+    "/assessments/{studentId}": {
+      "schema": { "$ref": "#/entities/Assessment" },
+      "description": "Dokumen penilaian kolaboratif tunggal per siswa."
+    },
+    "/assessment_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AssessmentLog" },
+      "description": "Audit log kronologis yang bersifat append-only."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Pengaturan aplikasi dan direktori tim penguji."
+    }
+  }
+}

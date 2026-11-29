@@ -1,0 +1,518 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedCoordinator() {
+      return isVerifiedEmail() && request.auth.token.email == 'setyamengajar@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isCoordinator() {
+      return isVerifiedEmail() && (
+        isBootstrappedCoordinator() ||
+        (userDocExists() && currentUserData().isActive == true && currentUserData().role == 'COORDINATOR')
+      );
+    }
+
+    function isAuthorizedStaff() {
+      return isVerifiedEmail() && (
+        isBootstrappedCoordinator() ||
+        (userDocExists() && currentUserData().isActive == true && currentUserData().role in ['COORDINATOR', 'EXAMINER'])
+      );
+    }
+
+    function isOwner(userId) {
+      return isVerifiedEmail() && request.auth.uid == userId;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isRequiredString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Pillar 2: Anti-Update-Gap)
+    // =========================================================================
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'role', 'code', 'isActive',
+          'invitedByUid', 'sourceInviteId', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'email', 'role', 'code', 'isActive',
+          'invitedByUid', 'sourceInviteId', 'createdAt', 'updatedAt'
+        ]) &&
+        isOptionalString(data.uid, 128) &&
+        isRequiredString(data.name, 2, 100) &&
+        isRequiredString(data.email, 5, 150) &&
+        data.role in ['COORDINATOR', 'EXAMINER'] &&
+        isRequiredString(data.code, 2, 20) &&
+        data.isActive is bool &&
+        isOptionalString(data.invitedByUid, 128) &&
+        isOptionalString(data.sourceInviteId, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDudi(data) {
+      return data.keys().hasAll([
+          'name', 'address', 'locationRoom', 'sessionDate',
+          'sessionTime', 'notes', 'isTestData', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'address', 'locationRoom', 'sessionDate',
+          'sessionTime', 'notes', 'isTestData', 'createdAt', 'updatedAt'
+        ]) &&
+        isRequiredString(data.name, 2, 150) &&
+        isOptionalString(data.address, 250) &&
+        data.locationRoom in [
+          'Aula Kampus 2',
+          'Ruang 1 Kampus 1',
+          'Ruang 2 Kampus 1',
+          'Online',
+          'Belum Ditentukan'
+        ] &&
+        isOptionalString(data.sessionDate, 30) &&
+        isOptionalString(data.sessionTime, 60) &&
+        isOptionalString(data.notes, 500) &&
+        data.isTestData is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'nis', 'fullName', 'className', 'dudiId', 'dudiName', 'dudiAddress',
+          'groupNumber', 'attendanceStatus', 'presentationMode',
+          'presentationLocation', 'presentationSchedule', 'verificationStatus',
+          'coordinatorNotes', 'isTestData', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'nis', 'fullName', 'className', 'dudiId', 'dudiName', 'dudiAddress',
+          'groupNumber', 'attendanceStatus', 'presentationMode',
+          'presentationLocation', 'presentationSchedule', 'verificationStatus',
+          'coordinatorNotes', 'isTestData', 'createdAt', 'updatedAt'
+        ]) &&
+        isRequiredString(data.nis, 2, 30) &&
+        data.nis.matches('^[a-zA-Z0-9._/\\- ]+$') &&
+        isRequiredString(data.fullName, 2, 120) &&
+        isRequiredString(data.className, 2, 30) &&
+        isValidId(data.dudiId) &&
+        isRequiredString(data.dudiName, 1, 150) &&
+        isOptionalString(data.dudiAddress, 250) &&
+        isOptionalString(data.groupNumber, 30) &&
+        data.attendanceStatus in ['HADIR', 'TIDAK_HADIR', 'IZIN', 'BELUM_DIVERIFIKASI'] &&
+        data.presentationMode in ['OFFLINE', 'ONLINE'] &&
+        isOptionalString(data.presentationLocation, 120) &&
+        isOptionalString(data.presentationSchedule, 80) &&
+        data.verificationStatus in ['BELUM_DIVERIFIKASI', 'TERVERIFIKASI', 'PERLU_REVISI'] &&
+        isOptionalString(data.coordinatorNotes, 500) &&
+        data.isTestData is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAssessmentComponent(data) {
+      return data.keys().hasAll([
+          'key', 'name', 'weight', 'order', 'description', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'key', 'name', 'weight', 'order', 'description', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.key in ['dudi', 'kedisiplinan', 'laporan', 'jurnal', 'video', 'presentasi'] &&
+        isRequiredString(data.name, 2, 100) &&
+        data.weight is number && data.weight >= 0 && data.weight <= 100 &&
+        data.order is int && data.order >= 1 && data.order <= 6 &&
+        isOptionalString(data.description, 250) &&
+        isRequiredString(data.updatedByUid, 1, 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComponentEntry(entry) {
+      return entry is map &&
+        entry.keys().hasAll([
+          'score', 'note', 'filled', 'updatedByUid', 'updatedByName', 'updatedAt', 'componentVersion'
+        ]) &&
+        entry.keys().hasOnly([
+          'score', 'note', 'filled', 'updatedByUid', 'updatedByName', 'updatedAt', 'componentVersion'
+        ]) &&
+        entry.filled is bool &&
+        (
+          (entry.filled == false && entry.score == null) ||
+          (entry.filled == true && entry.score is number && entry.score >= 0 && entry.score <= 100)
+        ) &&
+        isOptionalString(entry.note, 500) &&
+        (entry.updatedByUid == null || isRequiredString(entry.updatedByUid, 1, 128)) &&
+        (entry.updatedByName == null || isRequiredString(entry.updatedByName, 1, 100)) &&
+        (entry.updatedAt == null || entry.updatedAt is timestamp) &&
+        entry.componentVersion is int && entry.componentVersion >= 0;
+    }
+
+    function isValidAssessment(data) {
+      return data.keys().hasAll([
+          'studentId', 'version', 'components', 'completedCount', 'isComplete',
+          'finalScore', 'status', 'isLocked', 'lockedByUid', 'lockedByName',
+          'lockedAt', 'lastUnlockReason', 'lastUnlockedByName', 'lastUnlockedAt',
+          'isTestData', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentId', 'version', 'components', 'completedCount', 'isComplete',
+          'finalScore', 'status', 'isLocked', 'lockedByUid', 'lockedByName',
+          'lockedAt', 'lastUnlockReason', 'lastUnlockedByName', 'lastUnlockedAt',
+          'isTestData', 'updatedAt'
+        ]) &&
+        isValidId(data.studentId) &&
+        data.version is int && data.version >= 1 &&
+        data.components is map &&
+        data.components.keys().hasAll(['dudi', 'kedisiplinan', 'laporan', 'jurnal', 'video', 'presentasi']) &&
+        data.components.keys().hasOnly(['dudi', 'kedisiplinan', 'laporan', 'jurnal', 'video', 'presentasi']) &&
+        isValidComponentEntry(data.components.dudi) &&
+        isValidComponentEntry(data.components.kedisiplinan) &&
+        isValidComponentEntry(data.components.laporan) &&
+        isValidComponentEntry(data.components.jurnal) &&
+        isValidComponentEntry(data.components.video) &&
+        isValidComponentEntry(data.components.presentasi) &&
+        data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 6 &&
+        data.isComplete is bool &&
+        (data.isComplete == (data.completedCount == 6)) &&
+        (
+          (data.isComplete == false && data.finalScore == null && data.status == 'BELUM_LENGKAP' && data.isLocked == false) ||
+          (data.isComplete == true && data.finalScore is number && data.finalScore >= 0 && data.finalScore <= 100 && data.status in ['SEMENTARA', 'FINAL'])
+        ) &&
+        data.isLocked is bool &&
+        (data.isLocked == false || (data.isComplete == true && data.status == 'FINAL')) &&
+        (data.lockedByUid == null || isRequiredString(data.lockedByUid, 1, 128)) &&
+        (data.lockedByName == null || isRequiredString(data.lockedByName, 1, 100)) &&
+        (data.lockedAt == null || data.lockedAt is timestamp) &&
+        (data.lastUnlockReason == null || isOptionalString(data.lastUnlockReason, 500)) &&
+        (data.lastUnlockedByName == null || isRequiredString(data.lastUnlockedByName, 1, 100)) &&
+        (data.lastUnlockedAt == null || data.lastUnlockedAt is timestamp) &&
+        data.isTestData is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAssessmentLog(data) {
+      return data.keys().hasAll([
+          'studentId', 'studentNis', 'studentName', 'className', 'componentKey',
+          'componentName', 'previousScore', 'newScore', 'note', 'actorUid',
+          'actorName', 'actorRole', 'actionType', 'reason', 'isTestData', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'studentId', 'studentNis', 'studentName', 'className', 'componentKey',
+          'componentName', 'previousScore', 'newScore', 'note', 'actorUid',
+          'actorName', 'actorRole', 'actionType', 'reason', 'isTestData', 'createdAt'
+        ]) &&
+        isValidId(data.studentId) &&
+        isRequiredString(data.studentNis, 1, 30) &&
+        isRequiredString(data.studentName, 1, 120) &&
+        isRequiredString(data.className, 1, 30) &&
+        data.componentKey in ['dudi', 'kedisiplinan', 'laporan', 'jurnal', 'video', 'presentasi', 'SYSTEM_LOCK'] &&
+        isRequiredString(data.componentName, 1, 100) &&
+        (data.previousScore == null || (data.previousScore is number && data.previousScore >= 0 && data.previousScore <= 100)) &&
+        (data.newScore == null || (data.newScore is number && data.newScore >= 0 && data.newScore <= 100)) &&
+        isOptionalString(data.note, 500) &&
+        isRequiredString(data.actorUid, 1, 128) &&
+        isRequiredString(data.actorName, 1, 100) &&
+        data.actorRole in ['COORDINATOR', 'EXAMINER'] &&
+        data.actionType in ['CREATE', 'UPDATE', 'LOCK', 'UNLOCK'] &&
+        isOptionalString(data.reason, 500) &&
+        data.isTestData is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAppSettings(data, settingId) {
+      return (
+        settingId == 'global' &&
+        data.keys().hasAll([
+          'schoolName', 'programName', 'academicYear', 'presentationDate',
+          'targetStudentCount', 'targetExaminerCount', 'activeDatasetMode',
+          'isAssessmentOpen', 'updatedByUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolName', 'programName', 'academicYear', 'presentationDate',
+          'targetStudentCount', 'targetExaminerCount', 'activeDatasetMode',
+          'isAssessmentOpen', 'updatedByUid', 'updatedAt'
+        ]) &&
+        isRequiredString(data.schoolName, 2, 120) &&
+        isRequiredString(data.programName, 2, 120) &&
+        isRequiredString(data.academicYear, 2, 30) &&
+        isRequiredString(data.presentationDate, 2, 30) &&
+        data.targetStudentCount is int && data.targetStudentCount >= 1 && data.targetStudentCount <= 1000 &&
+        data.targetExaminerCount is int && data.targetExaminerCount >= 1 && data.targetExaminerCount <= 50 &&
+        data.activeDatasetMode in ['PRODUCTION', 'TEST'] &&
+        data.isAssessmentOpen is bool &&
+        isRequiredString(data.updatedByUid, 1, 128) &&
+        data.updatedAt is timestamp
+      ) || (
+        settingId == 'roster' &&
+        data.keys().hasAll(['examiners', 'updatedByUid', 'updatedAt']) &&
+        data.keys().hasOnly(['examiners', 'updatedByUid', 'updatedAt']) &&
+        data.examiners is list &&
+        data.examiners.size() <= 30 &&
+        (data.examiners.size() == 0 || data.examiners[0] is map) &&
+        isRequiredString(data.updatedByUid, 1, 128) &&
+        data.updatedAt is timestamp
+      );
+    }
+
+    // =========================================================================
+    // 1. users Collection (PII Isolation)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isVerifiedEmail() && isValidId(userId) && (
+        isOwner(userId) ||
+        isCoordinator() ||
+        (userId.matches('^pre_.*') && existing().email == request.auth.token.email)
+      );
+
+      allow list: if isVerifiedEmail() && (
+        existing().email == request.auth.token.email ||
+        isCoordinator()
+      );
+
+      allow create: if isVerifiedEmail() && isValidId(userId) && isValidUser(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          // Coordinator creating a pre-invite or user record
+          (isCoordinator() && incoming().invitedByUid == request.auth.uid) ||
+          // Bootstrapped coordinator claiming their own UID profile
+          (
+            isBootstrappedCoordinator() &&
+            userId == request.auth.uid &&
+            incoming().uid == request.auth.uid &&
+            incoming().email == 'setyamengajar@gmail.com' &&
+            incoming().role == 'COORDINATOR' &&
+            incoming().isActive == true
+          ) ||
+          // Pre-invited examiner/coordinator claiming their UID profile from pre-invite
+          (
+            userId == request.auth.uid &&
+            incoming().uid == request.auth.uid &&
+            incoming().email == request.auth.token.email &&
+            isValidId(incoming().sourceInviteId) &&
+            exists(/databases/$(database)/documents/users/$(incoming().sourceInviteId)) &&
+            get(/databases/$(database)/documents/users/$(incoming().sourceInviteId)).data.email == request.auth.token.email &&
+            get(/databases/$(database)/documents/users/$(incoming().sourceInviteId)).data.isActive == true &&
+            incoming().role == get(/databases/$(database)/documents/users/$(incoming().sourceInviteId)).data.role &&
+            incoming().isActive == true
+          )
+        );
+
+      allow update: if isVerifiedEmail() && isValidId(userId) && isValidUser(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isCoordinator() ||
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isCoordinator() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // =========================================================================
+    // 2. dudi Collection
+    // =========================================================================
+    match /dudi/{dudiId} {
+      allow get: if isAuthorizedStaff() && isValidId(dudiId);
+      allow list: if isAuthorizedStaff() && existing().name is string;
+      allow create: if isCoordinator() && isValidId(dudiId) && isValidDudi(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isCoordinator() && isValidId(dudiId) && isValidDudi(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isCoordinator() && isValidId(dudiId);
+    }
+
+    // =========================================================================
+    // 3. students Collection
+    // =========================================================================
+    match /students/{studentId} {
+      allow get: if isAuthorizedStaff() && isValidId(studentId);
+      allow list: if isAuthorizedStaff() && existing().nis is string;
+
+      allow create: if isCoordinator() && isValidId(studentId) && isValidStudent(incoming()) &&
+        existsAfter(/databases/$(database)/documents/dudi/$(incoming().dudiId)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(studentId) && isValidStudent(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isCoordinator() ||
+          (
+            isAuthorizedStaff() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['attendanceStatus', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isCoordinator() && isValidId(studentId);
+    }
+
+    // =========================================================================
+    // 4. assessment_components Collection
+    // =========================================================================
+    match /assessment_components/{componentId} {
+      allow get: if isAuthorizedStaff() && isValidId(componentId);
+      allow list: if isAuthorizedStaff() && existing().key is string;
+
+      allow create: if isCoordinator() && isValidId(componentId) &&
+        isValidAssessmentComponent(incoming()) &&
+        incoming().key == componentId &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isCoordinator() && isValidId(componentId) &&
+        isValidAssessmentComponent(incoming()) &&
+        incoming().key == existing().key &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // 5. assessments Collection (Single Collaborative Sheet per Student)
+    // =========================================================================
+    match /assessments/{studentId} {
+      allow get: if isAuthorizedStaff() && isValidId(studentId);
+      allow list: if isAuthorizedStaff() && existing().studentId is string;
+
+      allow create: if isCoordinator() && isValidId(studentId) &&
+        isValidAssessment(incoming()) &&
+        incoming().studentId == studentId &&
+        incoming().version == 1 &&
+        incoming().isLocked == false &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/students/$(studentId));
+
+      allow update: if isValidId(studentId) && isValidAssessment(incoming()) &&
+        incoming().studentId == existing().studentId &&
+        incoming().version == existing().version + 1 &&
+        incoming().updatedAt == request.time && (
+          // Action A: Collaborative score input/edit (when NOT locked) + Atomic Audit Log
+          (
+            isAuthorizedStaff() &&
+            existing().isLocked == false &&
+            incoming().isLocked == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'components', 'completedCount', 'isComplete', 'finalScore', 'status', 'version', 'updatedAt'
+            ]) &&
+            existsAfter(/databases/$(database)/documents/assessment_logs/$(studentId + '_v' + string(incoming().version)))
+          ) ||
+          // Action B: Coordinator locks complete assessment + Atomic Audit Log
+          (
+            isCoordinator() &&
+            existing().isLocked == false &&
+            existing().isComplete == true &&
+            incoming().isLocked == true &&
+            incoming().status == 'FINAL' &&
+            incoming().lockedByUid == request.auth.uid &&
+            incoming().lockedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isLocked', 'status', 'lockedByUid', 'lockedByName', 'lockedAt', 'version', 'updatedAt'
+            ]) &&
+            existsAfter(/databases/$(database)/documents/assessment_logs/$(studentId + '_v' + string(incoming().version)))
+          ) ||
+          // Action C: Coordinator unlocks locked assessment with mandatory reason + Atomic Audit Log
+          (
+            isCoordinator() &&
+            existing().isLocked == true &&
+            incoming().isLocked == false &&
+            incoming().status == 'SEMENTARA' &&
+            incoming().lastUnlockReason is string &&
+            incoming().lastUnlockReason.size() >= 5 &&
+            incoming().lastUnlockReason.size() <= 500 &&
+            incoming().lastUnlockedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isLocked', 'status', 'lockedByUid', 'lockedByName', 'lockedAt',
+              'lastUnlockReason', 'lastUnlockedByName', 'lastUnlockedAt', 'version', 'updatedAt'
+            ]) &&
+            existsAfter(/databases/$(database)/documents/assessment_logs/$(studentId + '_v' + string(incoming().version)))
+          ) ||
+          // Action D: Coordinator recalculates finalScore after component weight adjustment
+          (
+            isCoordinator() &&
+            existing().isLocked == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['finalScore', 'version', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isCoordinator() && isValidId(studentId);
+    }
+
+    // =========================================================================
+    // 6. assessment_logs Collection (Immutable Append-Only Audit Log)
+    // =========================================================================
+    match /assessment_logs/{logId} {
+      allow get: if isAuthorizedStaff() && isValidId(logId);
+      allow list: if isAuthorizedStaff() && existing().actorUid is string;
+
+      allow create: if isAuthorizedStaff() && isValidId(logId) &&
+        isValidAssessmentLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time && (
+          (incoming().actionType in ['CREATE', 'UPDATE']) ||
+          (incoming().actionType == 'LOCK' && isCoordinator()) ||
+          (incoming().actionType == 'UNLOCK' && isCoordinator() && incoming().reason.size() >= 5)
+        );
+
+      allow update, delete: if false;
+    }
+
+    // =========================================================================
+    // 7. app_settings Collection
+    // =========================================================================
+    match /app_settings/{settingId} {
+      allow get: if isAuthorizedStaff() && isValidId(settingId);
+      allow list: if isAuthorizedStaff() && existing().updatedByUid is string;
+
+      allow create, update: if isCoordinator() && isValidId(settingId) &&
+        isValidAppSettings(incoming(), settingId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+  }
+}
